@@ -1,0 +1,58 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.0.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "REAL-HOURLY-AMOUNT-001: Whole non-negative grossPay integer up to 50,000,000 rejecting fractions, negatives, and malformed separators",
+      "regional": true
+    },
+    "grossPayField": {
+      "kind": "field",
+      "basis": "REAL-HOURLY-FIELD-GROSS-001: Invalid grossPay retracts trueHourlyCents and recovers cleanly",
+      "regional": true
+    },
+    "paidHoursField": {
+      "kind": "field",
+      "basis": "REAL-HOURLY-FIELD-PAIDHOURS-001: Paid hours accepts tenths 1.0..120.0 and retracts on zero or excess precision",
+      "regional": true
+    },
+    "physicalWeekLimitField": {
+      "kind": "field",
+      "basis": "REAL-HOURLY-FIELD-168H-001: Total weekly committed hours exceeding 168.0 physical hours in a week retracts cleanly",
+      "regional": true
+    },
+    "breakEvenExpenseBoundary": {
+      "kind": "boundary",
+      "basis": "REAL-HOURLY-BREAK-EVEN-2400: Monthly 3,000 at 20% tax yields 28,800/yr after tax, crossing negative net above 2,400/mo expenses",
+      "regional": true
+    },
+    "halfCentRoundingBoundary": {
+      "kind": "boundary",
+      "basis": "REAL-HOURLY-HALF-CENT-20010: Annual 20,010 over 2,000 hours hits exact 10.005/hr HALF_UP midpoint",
+      "regional": true
+    },
+    "targetHourlySolver": {
+      "kind": "inverse",
+      "basis": "REAL-HOURLY-INVERSE-001: Exact closed-form minimum monthly grossPay solver round-trips to targetRealHourly with zero drift",
+      "regional": true
+    }
+  }
+}

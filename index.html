@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="real-hourly — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Real Hourly — offline true effective hourly wage calculator accounting for taxes, commuting, unpaid overtime, and work expenses, with an exact target gross pay solver.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="real-hourly">
-  <meta property="og:description" content="real-hourly — a simple offline counter for phones, tablets and desktops.">
-  <title>real-hourly</title>
+  <meta property="og:title" content="Real Hourly — True Wage &amp; Target Solver">
+  <meta property="og:description" content="Reveal your true effective hourly wage after commuting, unpaid hours, and work expenses, and solve the exact gross pay needed to hit your target rate.">
+  <title>Real Hourly — True Wage &amp; Target Solver</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,9 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -25,28 +28,314 @@
 </head>
 <body>
   <main>
-    <header>
-      <strong dir="ltr">real-hourly</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>
+          <strong id="appTitle">Real Hourly — True Wage &amp; Target Solver</strong>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <button id="undoStepBtn" type="button" class="icon-btn" aria-label="Undo" disabled>↶</button>
+        <button id="redoStepBtn" type="button" class="icon-btn" aria-label="Redo" disabled>↷</button>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="storageBanner" class="storage-banner" role="status" hidden>
+      <span data-text="storageRecoveryMsg">Saved settings use a newer or unreadable format. Running on safe defaults.</span>
+      <button id="recoverStorageBtn" type="button" class="btn-ghost" data-text="storageRecoverBtn">Reset saved data</button>
+    </div>
+
+    <div id="errorBanner" class="storage-banner" role="alert" hidden>
+      <span data-text="errorRecovery">Unexpected error. Reset inputs or reload.</span>
+      <button id="errorReset" type="button" class="btn-ghost" data-text="reset">Reset</button>
+    </div>
+
+    <div class="workbench-grid">
+      <div class="results-col">
+        <section class="card hero-card" aria-live="polite">
+          <div class="hero-head">
+            <span class="label" data-text="heroLabel">True Effective Hourly Wage</span>
+            <span id="statusPill" class="status-pill" data-status="ok">−40.2% vs nominal</span>
+          </div>
+
+          <div class="hero-metric">
+            <output id="trueHourlyOut" dir="ltr">$16.83/hr</output>
+            <span id="nominalInlineOut" class="sub-metric num" dir="ltr"></span>
+          </div>
+
+          <div class="compare-bars" aria-hidden="true">
+            <div class="bar-row">
+              <span class="bar-label" data-text="barNominalLabel">Nominal gross</span>
+              <div class="bar-track"><span id="barNominalFill" class="bar-fill bar-nominal" style="width:100%"></span></div>
+              <strong id="barNominalVal" class="bar-val num" dir="ltr">$28.13</strong>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label" data-text="barAfterTaxLabel">After-tax paid</span>
+              <div class="bar-track"><span id="barAfterTaxFill" class="bar-fill bar-aftertax" style="width:82%"></span></div>
+              <strong id="barAfterTaxVal" class="bar-val num" dir="ltr">$23.06</strong>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label" data-text="barTrueLabel">True effective</span>
+              <div class="bar-track"><span id="barTrueFill" class="bar-fill bar-true" style="width:59.8%"></span></div>
+              <strong id="barTrueVal" class="bar-val num accent-text" dir="ltr">$16.83</strong>
+            </div>
+          </div>
+
+          <div class="hero-foot-grid">
+            <div class="foot-cell">
+              <span class="muted" data-text="kpiTrueNetLabel">Annual True Net</span>
+              <strong id="kpiTrueNetOut" class="num" dir="ltr">$39,720</strong>
+            </div>
+            <div class="foot-cell">
+              <span class="muted" data-text="kpiTotalTimeLabel">Committed Time</span>
+              <strong id="kpiTotalTimeOut" class="num" dir="ltr">49.2 h/wk · 2,360 h/yr</strong>
+            </div>
+            <div class="foot-cell">
+              <span class="muted" data-text="kpiUnpaidDrainLabel">Unpaid Time Drain</span>
+              <strong id="kpiUnpaidDrainOut" class="num" dir="ltr">440.0 h/yr (55.0 × 8h d)</strong>
+            </div>
+            <div class="foot-cell">
+              <span class="muted" data-text="kpiAnnualExpLabel">Annual Work Costs</span>
+              <strong id="kpiAnnualExpOut" class="num" dir="ltr">$4,560</strong>
+            </div>
+          </div>
+
+          <p id="insightBanner" class="insight-banner"></p>
+        </section>
+
+        <section class="card solver-card">
+          <div class="hero-head">
+            <h2 class="card-title" data-text="solverCardTitle">Reverse Target Gross Solver</h2>
+            <span id="solverBadge" class="status-pill" data-status="warn">+$1,959/mo needed</span>
+          </div>
+
+          <div class="breakdown-grid">
+            <div class="bd-cell">
+              <span data-text="solverReqGrossLabel">Required Gross Pay</span>
+              <strong id="solverReqGrossOut" class="num accent-text" dir="ltr">$6,459 / mo</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="solverGapLabel">Gap vs Current Gross</span>
+              <strong id="solverGapOut" class="num" dir="ltr">+$1,959 / mo</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="solverVerifiedLabel">Verified True Rate</span>
+              <strong id="solverVerifiedOut" class="num" dir="ltr">$25.00/hr</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="solverAnnualReqLabel">Required Annual Gross</span>
+              <strong id="solverAnnualReqOut" class="num" dir="ltr">$77,508</strong>
+            </div>
+          </div>
+
+          <button id="applySolvedGrossBtn" type="button" class="apply-solved-btn">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+            <span data-text="applySolvedBtn">Apply solved gross pay</span>
+          </button>
+
+          <p class="statutory-bar" data-text="formulaRuleBar">Exact BigInt cents &amp; 1/6000-hour rational arithmetic · HALF_UP rate · CEIL target solver</p>
+          <div class="trace-meta" dir="ltr">
+            <span data-text="traceLabel">Formula model:</span>
+            <code id="traceRuleVal">global-real-hourly-v1 · 2000-01-01</code>
+          </div>
+
+          <button id="shareIncludeScenarioBtn" type="button" class="privacy-optin-btn" aria-pressed="false">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-text="shareIncludeScenarioLabel">Include my pay, hours &amp; expense figures in shared link</span>
+          </button>
+
+          <div class="action-row">
+            <button id="shareBtn" type="button" class="btn-primary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></svg>
+              <span data-text="shareResultBtn">Share</span>
+            </button>
+            <button id="copySummary" type="button" class="btn-secondary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copySummary">Copy Breakdown</span>
+            </button>
+            <button id="exportCsvBtn" type="button" class="btn-ghost" data-text="exportCsvBtn">CSV</button>
+            <button id="printBtn" type="button" class="btn-ghost" data-text="printBtn">Print</button>
+            <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+          </div>
+
+          <div id="copyFallbackBox" class="copy-fallback" hidden>
+            <div class="copy-fallback-head">
+              <label for="copyFallbackArea" data-text="copyManualHint">Select and copy the breakdown:</label>
+              <button id="closeCopyFallbackBtn" type="button" class="btn-ghost" data-text="close">Close</button>
+            </div>
+            <textarea id="copyFallbackArea" rows="4" readonly></textarea>
+          </div>
+
+          <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+        </section>
+      </div>
+
+      <div class="controls-col">
+        <section class="card controls-card">
+          <div class="field">
+            <span class="label" data-text="presetLabel">Quick Realistic Scenarios</span>
+            <div class="preset-grid" role="group">
+              <button id="presetHybridBtn" type="button" class="preset-btn" data-scenario="hybrid" aria-pressed="true" data-text="presetHybrid">Hybrid Office</button>
+              <button id="presetOnsiteBtn" type="button" class="preset-btn" data-scenario="onsite" aria-pressed="false" data-text="presetOnsite">Long Commute</button>
+              <button id="presetRemoteBtn" type="button" class="preset-btn" data-scenario="remote" aria-pressed="false" data-text="presetRemote">Remote WFH</button>
+              <button id="presetFreelanceBtn" type="button" class="preset-btn" data-scenario="freelance" aria-pressed="false" data-text="presetFreelance">Freelance / Gig</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="payPeriodLabel">Pay Period &amp; Display Symbol</span>
+            <div class="period-currency-row">
+              <div class="seg-row-3" role="group">
+                <button type="button" class="seg-btn" data-pay-period="monthly" aria-pressed="true" data-text="periodMonthly">Monthly</button>
+                <button type="button" class="seg-btn" data-pay-period="annual" aria-pressed="false" data-text="periodAnnual">Annual</button>
+                <button type="button" class="seg-btn" data-pay-period="weekly" aria-pressed="false" data-text="periodWeekly">Weekly</button>
+              </div>
+              <select id="currencySelect" aria-label="Display currency symbol" dir="ltr">
+                <option value="$">$</option>
+                <option value="€">€</option>
+                <option value="£">£</option>
+                <option value="¥">¥</option>
+                <option value="NT$">NT$</option>
+                <option value="₩">₩</option>
+                <option value="₹">₹</option>
+                <option value="" data-text="currencyNone">No symbol</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="num-grid">
+            <div class="field">
+              <label for="grossPay" class="label" data-text="grossPayLabel">Gross Pay (per period)</label>
+              <div class="stepper">
+                <button id="grossDown" type="button" aria-label="-250">−250</button>
+                <input size="1" id="grossPay" type="text" inputmode="numeric" autocomplete="off" data-min="0" data-max="50000000" data-step="1" value="4500">
+                <button id="grossUp" type="button" aria-label="+250">+250</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="taxRatePct" class="label" data-text="taxRateLabel">Effective Tax / Deduction (%)</label>
+              <div class="stepper">
+                <button id="taxDown" type="button" aria-label="-1">−1</button>
+                <input size="1" id="taxRatePct" type="text" inputmode="decimal" autocomplete="off" data-min="0" data-max="80" data-step="0.1" value="18">
+                <button id="taxUp" type="button" aria-label="+1">+1</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="num-grid">
+            <div class="field">
+              <label for="paidHoursPerWeek" class="label" data-text="paidHoursLabel">Paid Contract Hours (h/wk)</label>
+              <div class="stepper">
+                <button id="paidHoursDown" type="button" aria-label="-1">−1</button>
+                <input size="1" id="paidHoursPerWeek" type="text" inputmode="decimal" autocomplete="off" data-min="1" data-max="120" data-step="0.1" value="40">
+                <button id="paidHoursUp" type="button" aria-label="+1">+1</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="workWeeksPerYear" class="label" data-text="workWeeksLabel">Paid Work Weeks (wk/yr)</label>
+              <div class="stepper">
+                <button id="workWeeksDown" type="button" aria-label="-1">−1</button>
+                <input size="1" id="workWeeksPerYear" type="text" inputmode="decimal" autocomplete="off" data-min="1" data-max="52" data-step="0.1" value="48">
+                <button id="workWeeksUp" type="button" aria-label="+1">+1</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="num-grid">
+            <div class="field">
+              <label for="commuteMinsPerDay" class="label" data-text="commuteMinsLabel">Round-Trip Commute (min/day)</label>
+              <div class="stepper">
+                <button id="commuteMinsDown" type="button" aria-label="-10">−10</button>
+                <input size="1" id="commuteMinsPerDay" type="text" inputmode="numeric" autocomplete="off" data-min="0" data-max="480" data-step="1" value="70">
+                <button id="commuteMinsUp" type="button" aria-label="+10">+10</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="commuteDaysPerWeek" class="label" data-text="commuteDaysLabel">Commute Days (d/wk)</label>
+              <div class="stepper">
+                <button id="commuteDaysDown" type="button" aria-label="-1">−1</button>
+                <input size="1" id="commuteDaysPerWeek" type="text" inputmode="decimal" autocomplete="off" data-min="0" data-max="7" data-step="0.1" value="4">
+                <button id="commuteDaysUp" type="button" aria-label="+1">+1</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="num-grid">
+            <div class="field">
+              <label for="unpaidExtraHoursPerWeek" class="label" data-text="unpaidExtraLabel">Unpaid Overtime / Admin (h/wk)</label>
+              <div class="stepper">
+                <button id="unpaidExtraDown" type="button" aria-label="-0.5">−0.5</button>
+                <input size="1" id="unpaidExtraHoursPerWeek" type="text" inputmode="decimal" autocomplete="off" data-min="0" data-max="80" data-step="0.1" value="4.5">
+                <button id="unpaidExtraUp" type="button" aria-label="+0.5">+0.5</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="monthlyWorkExpenses" class="label" data-text="monthlyExpensesLabel">Monthly Work Expenses</label>
+              <div class="stepper">
+                <button id="expensesDown" type="button" aria-label="-50">−50</button>
+                <input size="1" id="monthlyWorkExpenses" type="text" inputmode="numeric" autocomplete="off" data-min="0" data-max="5000000" data-step="1" value="380">
+                <button id="expensesUp" type="button" aria-label="+50">+50</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="target-input-box">
+            <div class="field">
+              <label for="targetRealHourly" class="label" data-text="targetHourlyLabel">Target True Hourly Rate (Solver)</label>
+              <div class="stepper">
+                <button id="targetDown" type="button" aria-label="-1">−1</button>
+                <input size="1" id="targetRealHourly" type="text" inputmode="numeric" autocomplete="off" data-min="0" data-max="100000" data-step="1" value="25">
+                <button id="targetUp" type="button" aria-label="+1">+1</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
     <form method="dialog">
       <h2 id="guide" data-text="help">Help</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+
     <div class="lang-row">
       <label for="language" data-text="language">Language</label>
       <select id="language" aria-label="Language"></select>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+
+    <button id="share" type="button" class="share-top-btn">
+      <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></svg>
+      <span data-text="share">Share</span>
+    </button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">How True Effective Hourly Wage Is Calculated</h3>
+      <p data-text="rulesBody"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="solverHelpHeading">Exact Reverse Target Gross Solver</h3>
+      <p data-text="solverHelpBody"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="scopeHeading">Global Currency-Agnostic Design &amp; Local Privacy</h3>
+      <p data-text="scopeBody"></p>
+    </section>
+
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>
@@ -68,6 +357,7 @@
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
@@ -77,6 +367,10 @@
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>

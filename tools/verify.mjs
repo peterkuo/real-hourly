@@ -385,3 +385,227 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('domain math: all 8 independent Oracles match RealHourlyCalc adapter & BigInt engine identically', () => {
+  const RealHourlyCalc = createRequire(import.meta.url)('../calc.js');
+  const oracleDoc = JSON.parse(read('tools/oracles/index.json'));
+  assert.ok(oracleDoc.cases.length >= 7, 'Expected at least 7 independent Oracles');
+
+  for (const oc of oracleDoc.cases) {
+    const strict = RealHourlyCalc.evaluateStrictRaw(oc.input);
+    assert.equal(strict.ok, true, `Oracle ${oc.id} failed strict evaluation: ${strict.error}`);
+    const out = strict.evalRes.snapshot.outputs;
+    for (const [k, expected] of Object.entries(oc.expected)) {
+      const actual = typeof out[k] === 'bigint' ? out[k].toString() : out[k];
+      assert.deepEqual(actual, expected, `Oracle ${oc.id} mismatch on ${k}`);
+    }
+    const proj = RealHourlyCalc.projectRealHourlyFromStrict(strict);
+    assert.equal(proj.ok, true);
+  }
+});
+
+test('domain physics: 168.0-hour physical week ceiling & cross-field retraction', () => {
+  const RealHourlyCalc = createRequire(import.meta.url)('../calc.js');
+
+  // Exact 168.0h boundary succeeds
+  const exact168 = RealHourlyCalc.calculateRealHourly({
+    payPeriod: 'monthly',
+    grossPay: '8400',
+    taxRatePct: '0',
+    paidHoursPerWeek: '100',
+    workWeeksPerYear: '50',
+    commuteMinsPerDay: '480',
+    commuteDaysPerWeek: '1',
+    unpaidExtraHoursPerWeek: '60',
+    monthlyWorkExpenses: '0',
+    targetRealHourly: '15'
+  });
+  assert.equal(exact168.ok, true);
+  assert.equal(exact168.weeklyTotalHoursTenths, 1680);
+  assert.equal(exact168.trueHourlyCents, 1200);
+
+  // 168.1h retracts cleanly on both adapter and crossCheck
+  const over168 = {
+    payPeriod: 'monthly',
+    grossPay: 8400,
+    taxRatePct: 0,
+    paidHoursPerWeek: 100,
+    workWeeksPerYear: 50,
+    commuteMinsPerDay: 480,
+    commuteDaysPerWeek: 1,
+    unpaidExtraHoursPerWeek: 60.1,
+    monthlyWorkExpenses: 0,
+    targetRealHourly: 15
+  };
+  assert.equal(RealHourlyCalc.isValidCrossFieldConfig(over168), false);
+  const evalOver = RealHourlyCalc.evaluateStrictRaw(over168);
+  assert.equal(evalOver.ok, false);
+  assert.equal(evalOver.error, 'unpaidExtraHoursPerWeek');
+
+  // 0 commute days with >0 commute mins is allowed (0 commute hours)
+  const zeroDays = RealHourlyCalc.calculateRealHourly({
+    commuteMinsPerDay: '95',
+    commuteDaysPerWeek: '0',
+    unpaidExtraHoursPerWeek: '0'
+  });
+  assert.equal(zeroDays.ok, true);
+  assert.equal(zeroDays.weeklyCommuteHoursTenths, 0);
+});
+
+test('domain solver: exact discrete optimality (G* - 1 < target <= G*) across monthly, annual, and weekly modes', () => {
+  const RealHourlyCalc = createRequire(import.meta.url)('../calc.js');
+
+  const scenarios = [
+    { payPeriod: 'monthly', taxRatePct: '18.5', paidHoursPerWeek: '40', workWeeksPerYear: '48', commuteMinsPerDay: '70', commuteDaysPerWeek: '4', unpaidExtraHoursPerWeek: '4.5', monthlyWorkExpenses: '380', targets: [0, 12, 25, 47] },
+    { payPeriod: 'annual', taxRatePct: '33.3', paidHoursPerWeek: '37.5', workWeeksPerYear: '49.5', commuteMinsPerDay: '55', commuteDaysPerWeek: '3.5', unpaidExtraHoursPerWeek: '6.2', monthlyWorkExpenses: '510', targets: [0, 18, 35, 60] },
+    { payPeriod: 'weekly', taxRatePct: '15.0', paidHoursPerWeek: '35', workWeeksPerYear: '46', commuteMinsPerDay: '90', commuteDaysPerWeek: '6', unpaidExtraHoursPerWeek: '11', monthlyWorkExpenses: '950', targets: [0, 20, 32] }
+  ];
+
+  for (const sc of scenarios) {
+    for (const tgt of sc.targets) {
+      const solved = RealHourlyCalc.calculateRealHourly({ ...sc, grossPay: '1000', targetRealHourly: String(tgt) });
+      assert.equal(solved.ok, true);
+      const gStar = solved.requiredGrossPay;
+      const atStar = RealHourlyCalc.calculateRealHourly({ ...sc, grossPay: String(gStar), targetRealHourly: String(tgt) });
+      assert.equal(atStar.ok, true);
+      assert.ok(atStar.trueHourlyCents >= tgt * 100, `Expected f(${gStar})=${atStar.trueHourlyCents} >= ${tgt * 100}`);
+      assert.equal(atStar.trueHourlyCents, solved.solvedTrueHourlyCents);
+
+      if (gStar > 0) {
+        const belowStar = RealHourlyCalc.calculateRealHourly({ ...sc, grossPay: String(gStar - 1), targetRealHourly: String(tgt) });
+        assert.equal(belowStar.ok, true);
+        assert.ok(belowStar.trueHourlyCents < tgt * 100, `Expected f(${gStar - 1})=${belowStar.trueHourlyCents} < ${tgt * 100}`);
+      }
+    }
+  }
+});
+
+test('domain negative net & zero gross handling without division-by-zero', () => {
+  const RealHourlyCalc = createRequire(import.meta.url)('../calc.js');
+  const zeroGross = RealHourlyCalc.calculateRealHourly({
+    payPeriod: 'monthly',
+    grossPay: '0',
+    taxRatePct: '18',
+    monthlyWorkExpenses: '380'
+  });
+  assert.equal(zeroGross.ok, true);
+  assert.equal(zeroGross.nominalHourlyCents, 0);
+  assert.equal(zeroGross.isNegativeNet, true);
+  assert.equal(zeroGross.trueHourlyCents, -193);
+  assert.equal(zeroGross.wageDropTenthsPct, 0);
+});
+
+test('domain input hygiene: comma/dot decimal equivalence, malformed separator rejection & scenario hash defense', () => {
+  const RealHourlyCalc = createRequire(import.meta.url)('../calc.js');
+  const dotRes = RealHourlyCalc.calculateRealHourly({
+    taxRatePct: '18.5',
+    paidHoursPerWeek: '37.5',
+    workWeeksPerYear: '48.5',
+    commuteDaysPerWeek: '3.5',
+    unpaidExtraHoursPerWeek: '4.5'
+  });
+  const commaRes = RealHourlyCalc.calculateRealHourly({
+    taxRatePct: '18,5',
+    paidHoursPerWeek: '37,5',
+    workWeeksPerYear: '48,5',
+    commuteDaysPerWeek: '3,5',
+    unpaidExtraHoursPerWeek: '4,5'
+  });
+  assert.equal(dotRes.ok, true);
+  assert.equal(commaRes.ok, true);
+  assert.equal(dotRes.trueHourlyCents, commaRes.trueHourlyCents);
+  assert.equal(dotRes.requiredGrossPay, commaRes.requiredGrossPay);
+
+  // Reject malformed separators & hundred-fold inflation traps (FR-QUOTIENT-FAMILIAL-P0-001)
+  for (const [field, badVal] of [
+    ['grossPay', '4,500'],
+    ['grossPay', '4500.50'],
+    ['grossPay', '4500,50'],
+    ['grossPay', '1,2,3'],
+    ['monthlyWorkExpenses', '380,50'],
+    ['taxRatePct', '18.55'],
+    ['taxRatePct', '80.1'],
+    ['paidHoursPerWeek', '0.5']
+  ]) {
+    const check = RealHourlyCalc.evaluateStrictRaw({ [field]: badVal });
+    assert.equal(check.ok, false, `Expected ${field}="${badVal}" to be rejected`);
+  }
+
+  // Scenario hash round-trip & tamper defense
+  const baseState = RealHourlyCalc.normalizeStateRuntime({ ...RealHourlyCalc.PRESET_SCENARIOS.freelance, currencySymbol: '€' });
+  const hash = RealHourlyCalc.encodeScenarioHash(baseState);
+  assert.ok(hash.startsWith('#s='));
+  const restored = RealHourlyCalc.parseScenarioHash(hash);
+  assert.deepEqual(restored, baseState);
+  assert.equal(RealHourlyCalc.parseScenarioHash('#s=corrupt|payload'), null);
+  assert.equal(RealHourlyCalc.parseScenarioHash(hash.replace('%7C11%7C', '%7C140%7C')), null);
+
+  // P1-01 Permanent Regression: annualTrueNet === -0.50 (annual=23, tax=50%, exp=1/mo, 1wk*1h) MUST keep negative sign & exact cents!
+  const halfDollarLoss = RealHourlyCalc.calculateRealHourly({
+    payPeriod: 'annual',
+    grossPay: '23',
+    taxRatePct: '50',
+    paidHoursPerWeek: '1',
+    workWeeksPerYear: '1',
+    commuteMinsPerDay: '0',
+    commuteDaysPerWeek: '0',
+    unpaidExtraHoursPerWeek: '0',
+    monthlyWorkExpenses: '1',
+    targetRealHourly: '10'
+  });
+  assert.equal(halfDollarLoss.ok, true);
+  assert.equal(halfDollarLoss.annualTrueNetCents, -50);
+  assert.equal(halfDollarLoss.annualTrueNet, -0.5);
+  assert.equal(halfDollarLoss.isNegativeNet, true);
+  // Verify app.js fmtMoney renders −$0.50 (and −$1 at decimals=0), never positive $1!
+  let capturedCfg = null;
+  const mockEl = () => ({
+    textContent: '',
+    disabled: false,
+    hidden: false,
+    dataset: {},
+    style: {},
+    classList: { toggle() {} },
+    setAttribute() {},
+    removeAttribute() {},
+    remove() {}
+  });
+  const nodes = {};
+  const ctx = {
+    document: {
+      title: 'Real Hourly',
+      getElementById: id => (nodes[id] ||= mockEl()),
+      querySelector: () => null,
+      createElement: () => mockEl()
+    },
+    location: { protocol: 'https:', origin: 'https://example.org', pathname: '/real-hourly/' },
+    CalculatorKit: {
+      createStrictStateSchema: () => ({}),
+      mountCalculatorWorkbench: cfg => { capturedCfg = cfg; return { getState: () => ({}), getDrafts: () => ({}) }; }
+    },
+    RealHourlyCalc,
+    messages,
+    matchLanguage: () => 'en',
+    detectLanguage: () => 'en',
+    RELEASE: 'v001'
+  };
+  runInNewContext(read('app.js'), ctx);
+  capturedCfg.renderView({
+    state: {
+      payPeriod: 'annual',
+      currencySymbol: '$',
+      grossPay: 23,
+      taxRatePct: 50,
+      paidHoursPerWeek: 1,
+      workWeeksPerYear: 1,
+      commuteMinsPerDay: 0,
+      commuteDaysPerWeek: 0,
+      unpaidExtraHoursPerWeek: 0,
+      monthlyWorkExpenses: 1,
+      targetRealHourly: 10
+    },
+    drafts: {},
+    t: messages.en
+  });
+  assert.equal(nodes.kpiTrueNetOut.textContent, '−$0.50');
+});

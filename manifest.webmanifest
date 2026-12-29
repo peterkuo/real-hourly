@@ -1,6 +1,6 @@
 {
-  "name": "real-hourly",
-  "short_name": "real-hourly",
+  "name": "Real Hourly — True Wage & Target Solver",
+  "short_name": "Real Hourly",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

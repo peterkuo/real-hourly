@@ -1,0 +1,568 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "real-hourly",
+  "cases": [
+    {
+      "id": "RH-01-DEFAULT-HYBRID-OFFICE",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "global-real-hourly-v1",
+      "sourceRefs": [
+        "GLOBAL-CALC-POOL-real-hourly",
+        "real-hourly/tools/verify.mjs"
+      ],
+      "input": {
+        "payPeriod": "monthly",
+        "grossPay": "4500",
+        "taxRatePct": "18",
+        "paidHoursPerWeek": "40",
+        "workWeeksPerYear": "48",
+        "commuteMinsPerDay": "70",
+        "commuteDaysPerWeek": "4",
+        "unpaidExtraHoursPerWeek": "4.5",
+        "monthlyWorkExpenses": "380",
+        "targetRealHourly": "25"
+      },
+      "expected": {
+        "annualGrossCents": "5400000",
+        "annualAfterTaxCents": "4428000",
+        "annualExpensesCents": "456000",
+        "annualTrueNetCents": "3972000",
+        "annualPaidHoursTenths": "19200",
+        "annualUnpaidHoursTenths": "4400",
+        "unpaidWorkdaysTenths": "550",
+        "annualTotalHoursTenths": "23600",
+        "nominalHourlyCents": "2813",
+        "afterTaxPaidHourlyCents": "2306",
+        "trueHourlyCents": "1683",
+        "wageDropTenthsPct": "402",
+        "requiredGrossPay": "6459",
+        "solvedTrueHourlyCents": "2500"
+      },
+      "derivation": [
+        "Annual gross = 4,500 * 12 = 54,000.00 (5,400,000 cents); after 18.0% tax = 54,000 * 0.82 = 44,280.00 (4,428,000 cents)",
+        "Annual work expenses = 380 * 12 = 4,560.00 (456,000 cents) -> Annual True Net = 39,720.00 (3,972,000 cents)",
+        "Paid hours = 40 * 48 = 1,920.0 h; Commute = (70 * 4 / 60) * 48 = 224.0 h; Unpaid extra = 4.5 * 48 = 216.0 h -> Unpaid = 440.0 h (55.0 8h days), Total = 2,360.0 h",
+        "Nominal hourly = round_half_up(5,400,000 / 1,920) = round_half_up(2812.5) = 2,813 cents (28.13/hr); True hourly = round_half_up(3,972,000 / 2,360) = 1,683 cents (16.83/hr)",
+        "Wage drop % = round_half_up((2813 - 1683) * 1000 / 2813) = 402 tenths (40.2%); Target 25/hr -> minNet = ceil(4999 * 2360 / 2) = 5,898,820 cents -> required monthly gross = ceil((1000 * 6,354,820 - 500) / (1200 * 820)) = 6,459"
+      ]
+    },
+    {
+      "id": "RH-02-ZERO-FRICTION-REMOTE-BASELINE",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "global-real-hourly-v1",
+      "sourceRefs": [
+        "GLOBAL-CALC-POOL-real-hourly"
+      ],
+      "input": {
+        "payPeriod": "annual",
+        "grossPay": "80000",
+        "taxRatePct": "20",
+        "paidHoursPerWeek": "40",
+        "workWeeksPerYear": "50",
+        "commuteMinsPerDay": "0",
+        "commuteDaysPerWeek": "0",
+        "unpaidExtraHoursPerWeek": "0",
+        "monthlyWorkExpenses": "0",
+        "targetRealHourly": "32"
+      },
+      "expected": {
+        "annualGrossCents": "8000000",
+        "annualAfterTaxCents": "6400000",
+        "annualExpensesCents": "0",
+        "annualTrueNetCents": "6400000",
+        "annualPaidHoursTenths": "20000",
+        "annualUnpaidHoursTenths": "0",
+        "unpaidWorkdaysTenths": "0",
+        "annualTotalHoursTenths": "20000",
+        "nominalHourlyCents": "4000",
+        "afterTaxPaidHourlyCents": "3200",
+        "trueHourlyCents": "3200",
+        "wageDropTenthsPct": "200",
+        "requiredGrossPay": "79988"
+      },
+      "derivation": [
+        "Zero commute, zero unpaid overtime, zero expenses -> Annual True Net = 80,000 * 0.80 = 64,000.00 over 2,000.0 paid hours",
+        "Nominal hourly = 40.00/hr (4,000 cents); After-tax paid hourly = True hourly = 32.00/hr (3,200 cents exact identity)",
+        "Reverse solver for 32/hr: minNetCents = ceil(6399 * 2000 / 2) = 6,399,000 cents -> ceil((6,399,000,000 - 500) / 80,000) = 79,988 (79,988 * 0.80 / 2000 = 31.9952 -> rounds half-up to 32.00)"
+      ]
+    },
+    {
+      "id": "RH-03-HEAVY-COMMUTE-GIG-FREELANCER",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "global-real-hourly-v1",
+      "sourceRefs": [
+        "GLOBAL-CALC-POOL-real-hourly"
+      ],
+      "input": {
+        "payPeriod": "weekly",
+        "grossPay": "1200",
+        "taxRatePct": "15",
+        "paidHoursPerWeek": "35",
+        "workWeeksPerYear": "46",
+        "commuteMinsPerDay": "90",
+        "commuteDaysPerWeek": "6",
+        "unpaidExtraHoursPerWeek": "11",
+        "monthlyWorkExpenses": "950",
+        "targetRealHourly": "20"
+      },
+      "expected": {
+        "annualGrossCents": "5520000",
+        "annualAfterTaxCents": "4692000",
+        "annualExpensesCents": "1140000",
+        "annualTrueNetCents": "3552000",
+        "weeklyTotalHoursTenths": "550",
+        "annualPaidHoursTenths": "16100",
+        "annualUnpaidHoursTenths": "9200",
+        "unpaidWorkdaysTenths": "1150",
+        "annualTotalHoursTenths": "25300",
+        "nominalHourlyCents": "3429",
+        "trueHourlyCents": "1404",
+        "wageDropTenthsPct": "591",
+        "requiredGrossPay": "1586"
+      },
+      "derivation": [
+        "Weekly 1,200 * 46 weeks = 55,200.00 gross; after 15% tax = 46,920.00; minus 950 * 12 (11,400.00) expenses = 35,520.00 true net",
+        "Weekly hours: 35.0 paid + (90 * 6 / 60 = 9.0) commute + 11.0 admin = 55.0 h/wk * 46 wks = 2,530.0 h/yr (920.0 h unpaid = 115.0 8h days)",
+        "Nominal hourly = round_half_up(5,520,000 / 1,610) = 3,429 cents (34.29/hr); True hourly = round_half_up(3,552,000 / 2,530) = 1,404 cents (14.04/hr, 59.1% drop)",
+        "Required weekly gross for 20/hr: minNetCents = 3999 * 1265 = 5,058,735; M = 6,198,735; ceil((6,198,735,000 - 500) / (4600 * 850)) = 1,586/wk"
+      ]
+    },
+    {
+      "id": "RH-04-NEGATIVE-TRUE-NET-EARNINGS",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "global-real-hourly-v1",
+      "sourceRefs": [
+        "GLOBAL-CALC-POOL-real-hourly"
+      ],
+      "input": {
+        "payPeriod": "monthly",
+        "grossPay": "400",
+        "taxRatePct": "10",
+        "paidHoursPerWeek": "15",
+        "workWeeksPerYear": "40",
+        "commuteMinsPerDay": "60",
+        "commuteDaysPerWeek": "5",
+        "unpaidExtraHoursPerWeek": "0",
+        "monthlyWorkExpenses": "500",
+        "targetRealHourly": "10"
+      },
+      "expected": {
+        "annualGrossCents": "480000",
+        "annualAfterTaxCents": "432000",
+        "annualExpensesCents": "600000",
+        "annualTrueNetCents": "-168000",
+        "isNegativeNet": true,
+        "nominalHourlyCents": "800",
+        "trueHourlyCents": "-210",
+        "wageDropTenthsPct": "1263"
+      },
+      "derivation": [
+        "Annual gross = 400 * 12 = 4,800.00; after 10% tax = 4,320.00; annual expenses = 500 * 12 = 6,000.00 -> True Net = -1,680.00 (-168,000 cents)",
+        "Paid hours = 15 * 40 = 600 h -> Nominal hourly = 8.00/hr (800 cents); Total committed = (15 + 5) * 40 = 800 h -> True hourly = -1,680.00 / 800 = -2.10/hr (-210 cents)",
+        "isNegativeNet = true; drop = round_half_up((800 - (-210)) * 1000 / 800) = 1263 tenths (126.3%)"
+      ]
+    },
+    {
+      "id": "RH-05-EXACT-HALF-CENT-ROUNDING-EDGE",
+      "kind": "rounding-edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "global-real-hourly-v1",
+      "sourceRefs": [
+        "GLOBAL-CALC-POOL-real-hourly"
+      ],
+      "input": {
+        "payPeriod": "annual",
+        "grossPay": "20010",
+        "taxRatePct": "0",
+        "paidHoursPerWeek": "40",
+        "workWeeksPerYear": "50",
+        "commuteMinsPerDay": "0",
+        "commuteDaysPerWeek": "0",
+        "unpaidExtraHoursPerWeek": "0",
+        "monthlyWorkExpenses": "0",
+        "targetRealHourly": "10"
+      },
+      "expected": {
+        "annualTrueNetCents": "2001000",
+        "annualTotalHoursTenths": "20000",
+        "nominalHourlyCents": "1001",
+        "trueHourlyCents": "1001"
+      },
+      "derivation": [
+        "Annual net = 2,001,000 cents over 2,000 hours -> exact quotient = 1000.5 cents (10.005/hr exact midpoint)",
+        "Exact BigInt HALF_UP rounds 1000.5 cents to 1001 cents (10.01/hr) with zero IEEE-754 float drift"
+      ]
+    },
+    {
+      "id": "RH-06-REVERSE-SOLVER-ROUNDTRIP-BOUNDARY",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "global-real-hourly-v1",
+      "sourceRefs": [
+        "GLOBAL-CALC-POOL-real-hourly"
+      ],
+      "input": {
+        "payPeriod": "monthly",
+        "grossPay": "6459",
+        "taxRatePct": "18",
+        "paidHoursPerWeek": "40",
+        "workWeeksPerYear": "48",
+        "commuteMinsPerDay": "70",
+        "commuteDaysPerWeek": "4",
+        "unpaidExtraHoursPerWeek": "4.5",
+        "monthlyWorkExpenses": "380",
+        "targetRealHourly": "25"
+      },
+      "expected": {
+        "trueHourlyCents": "2500",
+        "trueHourlyWhole": "25",
+        "requiredGrossPay": "6459",
+        "grossPayDelta": "0"
+      },
+      "derivation": [
+        "Substituting solved monthly grossPay = 6,459 into RH-01 yields annualAfterTax = 6,355,656 cents, annualTrueNet = 5,899,656 cents",
+        "5,899,656 / 2,360 = 2499.854... -> rounds HALF_UP to 2,500 cents (25.00/hr exact target), while 6,458 yields 2,499 cents (24.99/hr)"
+      ]
+    },
+    {
+      "id": "RH-07-PERIOD-PARITY-MONTHLY-ANNUAL-WEEKLY",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "global-real-hourly-v1",
+      "sourceRefs": [
+        "GLOBAL-CALC-POOL-real-hourly"
+      ],
+      "input": {
+        "payPeriod": "weekly",
+        "grossPay": "1500",
+        "taxRatePct": "25",
+        "paidHoursPerWeek": "37.5",
+        "workWeeksPerYear": "48",
+        "commuteMinsPerDay": "45",
+        "commuteDaysPerWeek": "3",
+        "unpaidExtraHoursPerWeek": "2.2",
+        "monthlyWorkExpenses": "250",
+        "targetRealHourly": "30"
+      },
+      "expected": {
+        "annualGrossCents": "7200000",
+        "annualAfterTaxCents": "5400000",
+        "annualTrueNetCents": "5100000",
+        "annualPaidHoursTenths": "18000",
+        "annualTotalHoursTenths": "20136",
+        "nominalHourlyCents": "4000",
+        "trueHourlyCents": "2533"
+      },
+      "derivation": [
+        "Weekly 1,500 * 48.0 weeks = 72,000.00 gross (identical to 6,000/mo or 72,000/yr); after 25% tax = 54,000.00; minus 3,000.00 expenses = 51,000.00",
+        "Exact weekly committed time without premature tenths rounding: 37.5 h + (45*3/60 = 2.25 h) + 2.20 h = 41.95 h/wk * 48 wks = 2,013.6 h/yr exact",
+        "Nominal hourly = 72,000 / 1,800 = 40.00/hr (4,000 cents); True hourly = round_half_up(5,100,000 / 2,013.6) = round_half_up(2532.777...) = 2,533 cents (25.33/hr)"
+      ]
+    },
+    {
+      "id": "RH-08-PHYSICAL-WEEK-168H-LIMIT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "global-real-hourly-v1",
+      "sourceRefs": [
+        "GLOBAL-CALC-POOL-real-hourly"
+      ],
+      "input": {
+        "payPeriod": "monthly",
+        "grossPay": "8400",
+        "taxRatePct": "0",
+        "paidHoursPerWeek": "100",
+        "workWeeksPerYear": "50",
+        "commuteMinsPerDay": "480",
+        "commuteDaysPerWeek": "1",
+        "unpaidExtraHoursPerWeek": "60",
+        "monthlyWorkExpenses": "0",
+        "targetRealHourly": "15"
+      },
+      "expected": {
+        "weeklyTotalHoursTenths": "1680",
+        "annualTotalHoursTenths": "84000",
+        "nominalHourlyCents": "2016",
+        "trueHourlyCents": "1200"
+      },
+      "derivation": [
+        "100.0 h paid + (480 min * 1 day = 8.0 h) commute + 60.0 h unpaid extra = 168.0 h/wk exact physical 7-day ceiling",
+        "Annual gross = 8,400 * 12 = 100,800.00; Nominal = 100,800 / 5,000 = 20.16/hr; True = 100,800 / 8,400 = 12.00/hr exact"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "REAL-HOURLY-AMOUNT-001: Whole non-negative grossPay integer up to 50,000,000 rejecting fractions, negatives, and malformed separators",
+      "digits": 0,
+      "decimal": ".",
+      "allowGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "50000000",
+      "grouped": [
+        "4,500",
+        null
+      ],
+      "extra": [
+        [
+          "4500",
+          4500
+        ],
+        [
+          "4500.50",
+          null
+        ],
+        [
+          "4500,50",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "50000000",
+          50000000
+        ],
+        [
+          "50000001",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "grossPayField": {
+        "basis": "REAL-HOURLY-FIELD-GROSS-001: Invalid grossPay retracts trueHourlyCents and recovers cleanly",
+        "field": "grossPay",
+        "outputId": "trueHourlyCents",
+        "valid": [
+          "4500",
+          1683
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "4500.5",
+            null
+          ],
+          [
+            "4,500",
+            null
+          ],
+          [
+            "50000001",
+            null
+          ],
+          [
+            "0",
+            -193
+          ],
+          [
+            "6459",
+            2500
+          ]
+        ]
+      },
+      "paidHoursField": {
+        "basis": "REAL-HOURLY-FIELD-PAIDHOURS-001: Paid hours accepts tenths 1.0..120.0 and retracts on zero or excess precision",
+        "field": "paidHoursPerWeek",
+        "outputId": "nominalHourlyCents",
+        "valid": [
+          "40",
+          2813
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "0",
+            null
+          ],
+          [
+            "0.9",
+            null
+          ],
+          [
+            "-5",
+            null
+          ],
+          [
+            "40.25",
+            null
+          ],
+          [
+            "120.1",
+            null
+          ],
+          [
+            "37.5",
+            3000
+          ]
+        ]
+      },
+      "physicalWeekLimitField": {
+        "basis": "REAL-HOURLY-FIELD-168H-001: Total weekly committed hours exceeding 168.0 physical hours in a week retracts cleanly",
+        "field": "unpaidExtraHoursPerWeek",
+        "outputId": "weeklyTotalHoursTenths",
+        "valid": [
+          "4.5",
+          492
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-0.5",
+            null
+          ],
+          [
+            "80.1",
+            null
+          ],
+          [
+            {
+              "paidHoursPerWeek": "100",
+              "commuteMinsPerDay": "480",
+              "commuteDaysPerWeek": "1",
+              "unpaidExtraHoursPerWeek": "60"
+            },
+            1680
+          ],
+          [
+            {
+              "paidHoursPerWeek": "100",
+              "commuteMinsPerDay": "480",
+              "commuteDaysPerWeek": "1",
+              "unpaidExtraHoursPerWeek": "60.1"
+            },
+            null
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "breakEvenExpenseBoundary": {
+        "basis": "REAL-HOURLY-BREAK-EVEN-2400: Monthly 3,000 at 20% tax yields 28,800/yr after tax, crossing negative net above 2,400/mo expenses",
+        "field": "monthlyWorkExpenses",
+        "outputId": "isNegativeNet",
+        "before": [
+          {
+            "grossPay": "3000",
+            "taxRatePct": "20",
+            "monthlyWorkExpenses": "2399"
+          },
+          false
+        ],
+        "at": [
+          {
+            "grossPay": "3000",
+            "taxRatePct": "20",
+            "monthlyWorkExpenses": "2400"
+          },
+          false
+        ],
+        "after": [
+          {
+            "grossPay": "3000",
+            "taxRatePct": "20",
+            "monthlyWorkExpenses": "2401"
+          },
+          true
+        ]
+      },
+      "halfCentRoundingBoundary": {
+        "basis": "REAL-HOURLY-HALF-CENT-20010: Annual 20,010 over 2,000 hours hits exact 10.005/hr HALF_UP midpoint",
+        "field": "grossPay",
+        "outputId": "trueHourlyCents",
+        "before": [
+          {
+            "payPeriod": "annual",
+            "grossPay": "20009",
+            "taxRatePct": "0",
+            "paidHoursPerWeek": "40",
+            "workWeeksPerYear": "50",
+            "commuteMinsPerDay": "0",
+            "commuteDaysPerWeek": "0",
+            "unpaidExtraHoursPerWeek": "0",
+            "monthlyWorkExpenses": "0"
+          },
+          1000
+        ],
+        "at": [
+          {
+            "payPeriod": "annual",
+            "grossPay": "20010",
+            "taxRatePct": "0",
+            "paidHoursPerWeek": "40",
+            "workWeeksPerYear": "50",
+            "commuteMinsPerDay": "0",
+            "commuteDaysPerWeek": "0",
+            "unpaidExtraHoursPerWeek": "0",
+            "monthlyWorkExpenses": "0"
+          },
+          1001
+        ],
+        "after": [
+          {
+            "payPeriod": "annual",
+            "grossPay": "20011",
+            "taxRatePct": "0",
+            "paidHoursPerWeek": "40",
+            "workWeeksPerYear": "50",
+            "commuteMinsPerDay": "0",
+            "commuteDaysPerWeek": "0",
+            "unpaidExtraHoursPerWeek": "0",
+            "monthlyWorkExpenses": "0"
+          },
+          1001
+        ]
+      }
+    },
+    "inverses": {
+      "targetHourlySolver": {
+        "basis": "REAL-HOURLY-INVERSE-001: Exact closed-form minimum monthly grossPay solver round-trips to targetRealHourly with zero drift",
+        "targetField": "targetRealHourly",
+        "solvedOutputId": "requiredGrossPay",
+        "forwardField": "grossPay",
+        "forwardOutputId": "trueHourlyWhole",
+        "min": 0,
+        "max": 100000,
+        "unit": 1,
+        "extreme": 150000,
+        "tolerance": 0,
+        "extra": [
+          15,
+          25,
+          40
+        ],
+        "answers": {
+          "0": 463,
+          "15": 4060,
+          "25": 6459,
+          "40": 10056,
+          "99999": 23983963,
+          "100000": 23984203,
+          "100001": null,
+          "150000": null
+        }
+      }
+    }
+  }
+}
